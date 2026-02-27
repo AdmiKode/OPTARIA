@@ -6,6 +6,7 @@ import { User, Calendar, FileText, Activity, Clock, Phone, Mail, Package } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import GraduacionChart from '@/components/GraduacionChart';
+import { apiDownload, apiFetch } from '@/lib/apiClient';
 import { useToast } from '@/hooks/use-toast';
 
 const ExpedientePatient = () => {
@@ -13,26 +14,25 @@ const ExpedientePatient = () => {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("resumen");
 
-  // Mock Data
-  const patient = {
-    name: 'Carlos Martínez Silva',
-    id: id || 'P-10492',
-    age: 45,
-    phone: '555-0192',
-    email: 'carlos.m@ejemplo.com',
-    lastVisit: '2026-01-15',
-    nextAppt: '2026-08-15',
-    status: 'Activo'
-  };
+  const [patient, setPatient] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const handleAction = () => {
-    toast({ title: "🚧 Funcionalidad en desarrollo", description: "Próximamente disponible." });
-  };
+  React.useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    apiFetch(`/api/patients/${id}`)
+      .then((r) => mounted && setPatient(r.patient))
+      .catch((e) => toast({ title: 'Error', description: e.message || 'No se pudo cargar expediente' }))
+      .finally(() => mounted && setLoading(false));
+    return () => {
+      mounted = false;
+    };
+  }, [id, toast]);
 
   return (
     <>
       <Helmet>
-        <title>Expediente: {patient.name} - OPTARIA</title>
+        <title>Expediente - OPTARIA</title>
       </Helmet>
 
       <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto py-6">
@@ -45,23 +45,37 @@ const ExpedientePatient = () => {
             </div>
             <div>
               <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-2xl md:text-3xl font-bold text-foreground">{patient.name}</h1>
+                <h1 className="text-2xl md:text-3xl font-bold text-foreground">{patient?.full_name || 'Expediente'}</h1>
                 <span className="px-3 py-1 rounded-full bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold uppercase tracking-wider">
-                  {patient.status}
+                  {patient?.status || '—'}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-muted-foreground mt-2">
-                <span className="flex items-center gap-1.5"><FileText className="w-4 h-4" /> {patient.id}</span>
-                <span className="flex items-center gap-1.5"><User className="w-4 h-4" /> {patient.age} años</span>
-                <span className="flex items-center gap-1.5"><Phone className="w-4 h-4" /> {patient.phone}</span>
-                <span className="flex items-center gap-1.5"><Mail className="w-4 h-4" /> {patient.email}</span>
+                <span className="flex items-center gap-1.5"><FileText className="w-4 h-4" /> {patient?.id?.slice?.(0, 8) || '—'}</span>
+                <span className="flex items-center gap-1.5"><Phone className="w-4 h-4" /> {patient?.phone || '—'}</span>
+                <span className="flex items-center gap-1.5"><Mail className="w-4 h-4" /> {patient?.email || '—'}</span>
               </div>
             </div>
           </div>
-          <Button onClick={handleAction} className="bg-[#B8822E] hover:bg-[#B8822E]/90 text-white rounded-lg px-6 w-full md:w-auto shadow-sm">
-            Editar Perfil
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+            <Button
+              onClick={() =>
+                apiDownload(`/api/pdfs/patient/${id}`, `optaria-expediente-${patient?.full_name || id}.pdf`).catch((e) =>
+                  toast({ title: 'Error', description: e.message || 'No se pudo descargar' })
+                )
+              }
+              className="bg-[#B8822E] hover:bg-[#B8822E]/90 text-white rounded-lg px-6 w-full md:w-auto shadow-sm"
+              disabled={loading || !patient}
+            >
+              Descargar PDF
+            </Button>
+          </div>
         </div>
+
+        {loading && <div className="text-muted-foreground">Cargando…</div>}
+        {!loading && !patient && (
+          <div className="text-muted-foreground">No se encontró el paciente.</div>
+        )}
 
         {/* Main Tabs Area */}
         <Tabs defaultValue="resumen" value={activeTab} onValueChange={setActiveTab} className="w-full">
@@ -106,11 +120,11 @@ const ExpedientePatient = () => {
                   <div className="space-y-4">
                     <div className="flex justify-between items-center pb-3 border-b border-border">
                       <span className="text-muted-foreground">Última visita</span>
-                      <span className="font-semibold text-foreground">{patient.lastVisit}</span>
+                      <span className="font-semibold text-foreground">—</span>
                     </div>
                     <div className="flex justify-between items-center pb-3 border-b border-border">
                       <span className="text-muted-foreground">Próxima cita</span>
-                      <span className="font-semibold text-[#B8822E]">{patient.nextAppt}</span>
+                      <span className="font-semibold text-[#B8822E]">—</span>
                     </div>
                   </div>
                 </div>

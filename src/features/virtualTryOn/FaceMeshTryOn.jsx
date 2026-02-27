@@ -4,6 +4,7 @@ import { Camera } from '@mediapipe/camera_utils';
 import { drawConnectors } from '@mediapipe/drawing_utils';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabaseClient';
+import { apiFetch } from '@/lib/apiClient';
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -31,6 +32,7 @@ const FaceMeshTryOn = ({ patientId = null }) => {
   const [frameSrc, setFrameSrc] = useState('');
   const [frameRatio, setFrameRatio] = useState(defaultFrameRatio);
   const [lastCaptureUrl, setLastCaptureUrl] = useState('');
+  const [frames, setFrames] = useState([]);
 
   const bucket = useMemo(
     () => import.meta.env.VITE_SUPABASE_STORAGE_BUCKET || 'optaria',
@@ -38,7 +40,12 @@ const FaceMeshTryOn = ({ patientId = null }) => {
   );
 
   useEffect(() => {
+    let mounted = true;
+    apiFetch('/api/frames')
+      .then((r) => mounted && setFrames(r.frames || []))
+      .catch(() => {});
     return () => {
+      mounted = false;
       if (cameraRef.current) {
         cameraRef.current.stop();
       }
@@ -188,6 +195,14 @@ const FaceMeshTryOn = ({ patientId = null }) => {
     setStatus('Montura cargada');
   }
 
+  const onPickFrameFromCatalog = (id) => {
+    const f = frames.find((x) => x.id === id);
+    if (!f) return;
+    setFrameSrc(f.image_url || '');
+    setFrameRatio(Number(f.width_ratio || defaultFrameRatio));
+    setStatus(`Montura: ${f.name}`);
+  };
+
   return (
     <div className="optaria-glass-soft rounded-2xl p-6 space-y-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -226,7 +241,7 @@ const FaceMeshTryOn = ({ patientId = null }) => {
 
         <div className="space-y-4">
           <div className="optaria-glass rounded-2xl p-4">
-            <p className="text-sm font-semibold text-foreground">Montura (PNG/SVG)</p>
+            <p className="text-sm font-semibold text-foreground">Montura</p>
             <div className="mt-3 flex items-center gap-3">
               <input
                 type="file"
@@ -234,6 +249,21 @@ const FaceMeshTryOn = ({ patientId = null }) => {
                 onChange={onPickFrameFile}
                 className="block w-full text-sm text-foreground/70 file:mr-3 file:rounded-xl file:border-0 file:bg-primary file:text-primary-foreground file:px-4 file:py-2 file:cursor-pointer"
               />
+            </div>
+            <div className="mt-4">
+              <label className="text-xs text-foreground/60">Catálogo (frames)</label>
+              <select
+                className="w-full mt-2 h-11 rounded-2xl bg-white/5 ring-1 ring-border/40 border-0 px-3 text-foreground"
+                defaultValue=""
+                onChange={(e) => onPickFrameFromCatalog(e.target.value)}
+              >
+                <option value="">Selecciona del catálogo…</option>
+                {frames.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="mt-4">
               <label className="text-xs text-foreground/60">Escala (width_ratio)</label>

@@ -37,6 +37,14 @@ const whatsappRoutes = require("./routes/whatsapp");
 const llmRoutes = require("./routes/llm");
 const ttsRoutes = require("./routes/tts");
 const sttRoutes = require("./routes/stt");
+const clinicsRoutes = require("./routes/clinics");
+const patientsRoutes = require("./routes/patients");
+const ordersRoutes = require("./routes/orders");
+const appointmentsRoutes = require("./routes/appointments");
+const framesRoutes = require("./routes/frames");
+const billingRoutes = require("./routes/billing");
+const pdfRoutes = require("./routes/pdfs");
+const profileRoutes = require("./routes/profile");
 
 const env = loadEnv();
 const supabaseAdmin = createSupabaseAdmin(env);
@@ -55,6 +63,14 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/webhooks/twilio", whatsappRoutes);
+app.use("/api/clinics", clinicsRoutes);
+app.use("/api/patients", patientsRoutes);
+app.use("/api/orders", ordersRoutes);
+app.use("/api/appointments", appointmentsRoutes);
+app.use("/api/frames", framesRoutes);
+app.use("/api/billing", billingRoutes);
+app.use("/api/pdfs", pdfRoutes);
+app.use("/api/profile", profileRoutes);
 app.use("/api/llm", llmRoutes);
 app.use("/api/tts", ttsRoutes);
 app.use("/api/stt", sttRoutes);
@@ -62,4 +78,3 @@ app.use("/api/stt", sttRoutes);
 app.listen(env.port, "0.0.0.0", () => {
   console.log(`OPTARIA API running on :${env.port}`);
 });
-

@@ -9,6 +9,10 @@ Node/Express backend (server-only keys). Se despliega separado del frontend Vite
 - `POST /api/llm` → LLM gateway (OpenAI/Anthropic/Groq)
 - `POST /api/stt` → Speech-to-Text (AssemblyAI)
 - `POST /api/tts` → Text-to-Speech (Google)
+- `GET /api/pdfs/order/:id` → PDF orden
+- `GET /api/pdfs/patient/:id` → PDF expediente (básico)
+- `GET /api/profile` / `PUT /api/profile` → Perfil
+- `GET/PUT /api/billing/stripe` → Stripe settings
 
 ## Variables de entorno
 
@@ -26,6 +30,7 @@ Copiar `server/.env.example` a `server/.env` (local) o configurar en Render:
   - `GROQ_API_KEY`
   - `ASSEMBLYAI_API_KEY`
   - Google TTS: `GOOGLE_APPLICATION_CREDENTIALS` (archivo) o `GOOGLE_APPLICATION_CREDENTIALS_JSON` (string) o `GOOGLE_CLOUD_TTS_API_KEY`
+  - Stripe: `STRIPE_SECRET_KEY`
 
 ## DB schema (Supabase)
 

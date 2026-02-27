@@ -2,6 +2,7 @@
 import React from 'react';
 import { Search, Bell, User, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import UserMenu from '@/components/UserMenu';
 
 const Header = ({ onMobileMenuToggle }) => {
   const getFormattedDate = () => {
@@ -40,8 +41,8 @@ const Header = ({ onMobileMenuToggle }) => {
           <Bell className="w-5 h-5" />
           <span className="absolute top-2 right-2 w-2 h-2 bg-primary rounded-full border border-transparent"></span>
         </Button>
-        <div className="w-10 h-10 rounded-full bg-white/5 ring-1 ring-border/50 flex items-center justify-center cursor-pointer ml-2 hover:ring-2 hover:ring-primary transition-all text-foreground">
-          <User className="w-5 h-5" />
+        <div className="ml-2">
+          <UserMenu />
         </div>
       </div>
     </header>

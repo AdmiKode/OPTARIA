@@ -6,7 +6,7 @@ const KPICard = ({ title, value, icon: Icon, delta, watermark }) => {
 
   return (
     <div className="relative optaria-glass-soft rounded-2xl p-6 overflow-hidden">
-      <div className="absolute -right-3 -top-6 text-7xl md:text-8xl font-semibold text-white/5 select-none">
+      <div className="absolute right-4 top-2 text-7xl md:text-8xl font-semibold text-white/5 select-none leading-none">
         {watermarkText}
       </div>
 

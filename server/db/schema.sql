@@ -74,3 +74,78 @@ create table if not exists public.frames (
 
 create index if not exists frames_clinic_idx on public.frames (clinic_id);
 
+-- App core tables (patients / appointments / orders)
+create table if not exists public.patients (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  full_name text not null,
+  phone text,
+  email text,
+  birth_date date,
+  status text not null default 'active',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists patients_clinic_idx on public.patients (clinic_id);
+
+create table if not exists public.appointments (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  patient_id uuid null references public.patients(id) on delete set null,
+  starts_at timestamptz not null,
+  duration_mins int not null default 30,
+  type text,
+  status text not null default 'pending',
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists appointments_clinic_starts_idx
+  on public.appointments (clinic_id, starts_at);
+
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  patient_id uuid null references public.patients(id) on delete set null,
+  work_type text not null,
+  status text not null default 'pending',
+  total numeric,
+  due_date date,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists orders_clinic_created_idx
+  on public.orders (clinic_id, created_at desc);
+
+-- Auth profile + membership (multi-tenant staff)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text,
+  avatar_url text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.clinic_members (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null default 'staff',
+  created_at timestamptz not null default now(),
+  unique (clinic_id, user_id)
+);
+
+create index if not exists clinic_members_user_idx on public.clinic_members (user_id);
+
+-- Billing (Stripe) settings per clinic
+create table if not exists public.clinic_billing (
+  clinic_id uuid primary key references public.clinics(id) on delete cascade,
+  stripe_account_id text,
+  stripe_customer_portal_url text,
+  stripe_default_price_id text,
+  updated_at timestamptz not null default now()
+);

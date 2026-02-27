@@ -3,18 +3,9 @@ import React from 'react';
 import { Helmet } from 'react-helmet';
 import { useParams } from 'react-router-dom';
 import { User } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
 
 const PatientPortal = () => {
   const { token } = useParams();
-  const { toast } = useToast();
-
-  React.useEffect(() => {
-    toast({
-      title: "🚧 Portal en desarrollo",
-      description: "El portal de pacientes estará disponible próximamente"
-    });
-  }, [toast]);
 
   return (
     <>
@@ -35,7 +26,7 @@ const PatientPortal = () => {
             </p>
           </div>
           <p className="text-sm text-muted-foreground">
-            Esta funcionalidad estará disponible próximamente. Los pacientes podrán acceder a sus expedientes, resultados y agendar citas.
+            Este enlace se usará para que el paciente consulte su expediente, órdenes y recordatorios.
           </p>
         </div>
       </div>
