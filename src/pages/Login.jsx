@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import logoMark from '@/assets/logooptaria-mark-transparent.png';
+import ThemeToggle from '@/components/ThemeToggle';
 
 const Login = () => {
   const { signInWithPassword, signUp, user, loading: authLoading } = useAuth();
@@ -61,7 +62,10 @@ const Login = () => {
         <title>Acceso - OPTARIA</title>
       </Helmet>
 
-      <div className="min-h-screen optaria-shell flex items-center justify-center px-6">
+      <div className="min-h-screen optaria-shell flex items-center justify-center px-6 relative">
+        <div className="absolute top-6 right-6">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-lg optaria-glass rounded-3xl p-8 md:p-10">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-full bg-[#F5F0E9] ring-1 ring-[#C8D9E6]/50 shadow-lg flex items-center justify-center">

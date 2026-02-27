@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
 import logoMark from '@/assets/logooptaria-mark-transparent.png';
+import ThemeToggle from '@/components/ThemeToggle';
 
 const Intro = () => {
   const navigate = useNavigate();
@@ -53,7 +54,10 @@ const Intro = () => {
       </Helmet>
 
       <div className="min-h-screen optaria-shell">
-        <div className="min-h-screen px-6 py-10 flex items-center justify-center">
+        <div className="min-h-screen px-6 py-10 flex items-center justify-center relative">
+          <div className="absolute top-6 right-6">
+            <ThemeToggle />
+          </div>
           <div className="w-full max-w-5xl grid md:grid-cols-2 gap-8 items-center">
             <div className="hidden md:block">
               <div className="flex items-center gap-4">
