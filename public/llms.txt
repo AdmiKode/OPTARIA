@@ -1,0 +1,14 @@
+## Pages
+- [Agenda - OPTARIA](/schedule): No description available
+- [Catálogo - OPTARIA](/catalogo): No description available
+- [Configuración - OPTARIA](/configuracion): Configuración del sistema OPTARIA
+- [Dashboard - OPTARIA](/dashboard): Panel de control de OPTARIA con estadísticas y actividad reciente
+- [Expediente:  - OPTARIA](/expedientepatient): No description available
+- [Inicio - OPTARIA](/home): No description available
+- [Nueva Consulta - OPTARIA](/nuevaconsultaform): No description available
+- [Nueva Consulta - OPTARIA](/voiceconsultation): No description available
+- [Órdenes - OPTARIA](/orders): No description available
+- [Pacientes - OPTARIA](/patients): No description available
+- [Portal de Paciente - OPTARIA](/patientportal): Portal de acceso para pacientes en OPTARIA
+- [Prueba virtual - OPTARIA](/virtualtryon): No description available
+- [Reportes - OPTARIA](/reportes): Reportes y análisis en OPTARIA

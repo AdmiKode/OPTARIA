@@ -1,0 +1,11 @@
+node_modules
+dist
+.DS_Store
+
+# Local env (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Local secrets (service account JSON, etc.)
+.secrets/
