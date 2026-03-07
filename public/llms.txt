@@ -1,6 +1,7 @@
 ## Pages
 - [Acceso - OPTARIA](/login): No description available
 - [Agenda - OPTARIA](/schedule): No description available
+- [Bienvenido a OPTARIA](/onboarding): No description available
 - [Catálogo - OPTARIA](/catalogo): No description available
 - [Configuración - OPTARIA](/configuracion): No description available
 - [Dashboard - OPTARIA](/dashboard): Panel de control de OPTARIA con estadísticas y actividad reciente
@@ -8,7 +9,7 @@
 - [Inicio - OPTARIA](/home): No description available
 - [Nueva Consulta - OPTARIA](/nuevaconsultaform): No description available
 - [Nueva Consulta - OPTARIA](/voiceconsultation): No description available
-- [OPTARIA](/intro): No description available
+- [OPTARIA — Configura tu óptica](/intro): No description available
 - [Órdenes - OPTARIA](/orders): No description available
 - [Pacientes - OPTARIA](/patients): No description available
 - [Portal de Paciente - OPTARIA](/patientportal): Portal de acceso para pacientes en OPTARIA

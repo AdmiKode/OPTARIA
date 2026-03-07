@@ -44,19 +44,8 @@ const RequireClinic = ({ children }) => {
           return;
         }
 
-        const boot = await apiFetch('/api/clinics/bootstrap', {
-          method: 'POST',
-          body: JSON.stringify({ name: 'Mi óptica' }),
-        });
-        if (boot?.clinic?.id) {
-          localStorage.setItem('optaria_clinic_id', boot.clinic.id);
-          localStorage.setItem('optaria_clinic_code', boot.clinic.code || '');
-          localStorage.setItem('optaria_clinic_name', boot.clinic.name || '');
-          if (mounted) setReady(true);
-          return;
-        }
-
-        throw new Error('No se pudo establecer la clínica');
+        // No hay clínica → mandar al flujo de creación
+        navigate('/intro', { replace: true });
       } catch (e) {
         console.error(e);
         if (mounted) {

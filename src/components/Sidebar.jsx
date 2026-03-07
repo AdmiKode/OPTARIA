@@ -20,15 +20,15 @@ const Sidebar = ({ className = "" }) => {
   const navigate = useNavigate();
   
   const navigation = [
-    { name: 'Inicio', href: '/', icon: Home, end: true },
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Pacientes', href: '/pacientes', icon: Users },
-    { name: 'Órdenes', href: '/ordenes', icon: Package },
-    { name: 'Citas', href: '/citas', icon: Calendar },
-    { name: 'Documentos', href: '/documentos', icon: FileText },
-    { name: 'Prueba virtual', href: '/prueba-virtual', icon: ScanFace },
-    { name: 'Reportes', href: '/reportes', icon: BarChart3 },
-    { name: 'Configuración', href: '/configuracion', icon: Settings },
+    { name: 'Inicio', href: '/app', icon: Home, end: true },
+    { name: 'Dashboard', href: '/app/dashboard', icon: LayoutDashboard },
+    { name: 'Pacientes', href: '/app/pacientes', icon: Users },
+    { name: 'Órdenes', href: '/app/ordenes', icon: Package },
+    { name: 'Citas', href: '/app/citas', icon: Calendar },
+    { name: 'Documentos', href: '/app/documentos', icon: FileText },
+    { name: 'Prueba virtual', href: '/app/prueba-virtual', icon: ScanFace },
+    { name: 'Reportes', href: '/app/reportes', icon: BarChart3 },
+    { name: 'Configuración', href: '/app/configuracion', icon: Settings },
   ];
 
   return (

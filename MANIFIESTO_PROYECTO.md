@@ -1248,3 +1248,176 @@ Ese papel que mandaste es exactamente el problema del mercado.
 
 OPTARIA no digitaliza un formato.
 Reemplaza el papel.
+
+---
+
+## MÓDULO DE FINANZAS — EL MEJOR DEL MUNDO
+
+### Visión
+
+El módulo de finanzas de OPTARIA no es una pantalla de números.
+Es el cerebro económico de la óptica.
+
+Debe sentirse como tener un contador, un analista y un asesor financiero
+trabajando en tiempo real — sin que el dueño sepa de finanzas.
+
+---
+
+### Principios de diseño del módulo
+
+- Visual antes que numérico: gráficas, colores, tendencias. No tablas planas.
+- Tiempo real: los datos se actualizan al cerrar cada orden o consulta.
+- Sin fricción: el optometrista no registra "ingresos". El sistema los detecta solo al marcar órdenes como entregadas o pagadas.
+- Inteligencia integrada: el sistema detecta patrones, alerta caídas, celebra récords.
+- Multi-período: hoy / semana / mes / año / comparativo.
+
+---
+
+### Secciones del módulo
+
+#### 1. Dashboard Financiero Principal
+
+Vista de un solo vistazo con:
+
+- Ingreso del día (tiempo real)
+- Ingreso del mes vs mes anterior (% de cambio con flecha)
+- Ingreso del año vs año anterior
+- Ticket promedio del mes
+- Órdenes activas (en proceso + listas sin entregar)
+- Cobros pendientes (anticipos registrados vs saldo)
+- Margen estimado (si se registra costo de lentes)
+
+Todo representado con tarjetas glassmorphism + micro-gráficas sparkline.
+
+#### 2. Flujo de Caja
+
+Registro detallado de:
+
+- Ingresos por consulta + orden
+- Pagos recibidos (total, anticipos, saldos)
+- Método de pago: efectivo / tarjeta / transferencia
+- Filtros: por fecha, paciente, tipo de pago, profesional
+
+Exportable a CSV y PDF con membrete OPTARIA.
+
+#### 3. Análisis de Ventas
+
+- Productos/servicios más vendidos (tipo de lente, armazón, tratamiento)
+- Días y horas de mayor ingreso (heatmap semanal)
+- Profesional con más cierres
+- Pacientes con mayor gasto histórico (top clientes)
+- Tasa de conversión: consultas -> órdenes
+
+#### 4. Cuentas por Cobrar
+
+- Lista de órdenes con saldo pendiente
+- Días transcurridos desde la entrega
+- Alertas automáticas a los 3, 7 y 15 días de saldo pendiente
+- Botón "Registrar cobro" con método de pago
+- Estado visual: verde (pagado), amarillo (pendiente), rojo (vencido)
+
+#### 5. Gastos (opcional fase 2)
+
+- Registro de gastos operativos por categoría (renta, proveedor, servicios)
+- Comparativo ingresos vs gastos
+- Utilidad estimada del período
+
+#### 6. Reportes Financieros
+
+Generación automática de:
+
+- Reporte mensual ejecutivo (1 página, visual)
+- Reporte por profesional
+- Reporte por tipo de servicio
+- Proyección del mes (basada en promedio de días transcurridos)
+
+Todos exportables en PDF con diseño OPTARIA premium.
+
+#### 7. Inteligencia Financiera (IA)
+
+El módulo incluye un asistente de análisis que:
+
+- Detecta si los ingresos van por debajo del promedio histórico y alerta
+- Celebra cuando se supera el récord mensual
+- Sugiere días/horarios para agendar más consultas basándose en picos históricos
+- Identifica pacientes que no han regresado en más de 12 meses (oportunidad de recordatorio)
+- Estima el cierre del mes si el ritmo actual se mantiene
+
+Frases ejemplo del asistente:
+> "Este mes vas 18% arriba vs el mismo período del año pasado."
+> "Tienes 4 órdenes con saldo pendiente por $3,200 MXN."
+> "Los martes son tu día más rentable. Considera agendar más consultas."
+
+---
+
+### Modelo de datos adicional para Finanzas
+
+```sql
+-- Pagos registrados por orden
+create table if not exists public.pagos (
+  id uuid primary key default gen_random_uuid(),
+  clinic_id uuid not null references public.clinics(id) on delete cascade,
+  order_id uuid not null references public.orders(id) on delete cascade,
+  monto numeric not null,
+  metodo text not null check (metodo in ('efectivo','tarjeta','transferencia','otro')),
+  notas text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists pagos_clinic_order_idx on public.pagos (clinic_id, order_id);
+create index if not exists pagos_clinic_created_idx on public.pagos (clinic_id, created_at desc);
+
+-- Vista de resumen financiero por mes (materializable)
+-- ingresos_mes = sum(pagos.monto) donde created_at en el mes
+-- ticket_promedio = ingresos_mes / count(distinct order_id)
+-- cobros_pendientes = sum(orders.total - pagos por orden) donde orders.status != 'cancelada'
+```
+
+---
+
+### UI: Rutas del módulo
+
+```
+/finanzas                  → Dashboard financiero principal
+/finanzas/flujo            → Flujo de caja detallado
+/finanzas/ventas           → Análisis de ventas
+/finanzas/cobros           → Cuentas por cobrar
+/finanzas/reportes         → Generador de reportes
+```
+
+---
+
+### Estética del módulo
+
+- Fondo: el shell oscuro OPTARIA estándar
+- Tarjetas KPI: glassmorphism con acento dorado (#cdaa80) para cifras positivas
+- Alerta de saldo pendiente: acento rojo suave
+- Gráficas: recharts con colores OPTARIA (#42566e, #cdaa80, #c8d9e6)
+- Sin tablas planas: usar listas con estado visual y acciones inline
+- Animaciones sutiles al cargar cifras (contador animado)
+
+---
+
+### Definición de "hecho" para Finanzas
+
+- Registrar pago (total o anticipo) sobre una orden con método de pago
+- Dashboard muestra ingreso del día, mes y ticket promedio en tiempo real
+- Lista de cuentas por cobrar con estado y días pendientes
+- Reporte mensual exportable en PDF
+- Asistente IA con al menos 3 insights automáticos por período
+- Flujo de caja filtrable por fecha y exportable a CSV
+
+---
+
+### Prioridad de construcción
+
+Este módulo es PRIORITARIO.
+Es el que convence al dueño de la óptica de pagar la suscripción.
+El optometrista usa la consulta por voz.
+El dueño vive en el módulo de finanzas.
+
+Construir con el mismo nivel de calidad visual y funcional que el módulo de consulta.
+Sin atajos. Sin tablas feas. Sin datos inventados.
+
+**OPTARIA Finanzas debe ser el mejor módulo financiero que una óptica haya visto.**
+
