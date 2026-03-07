@@ -1,15 +1,19 @@
 
 import React, { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet';
-import { Search, Plus, Eye, Edit, Trash2, Download } from 'lucide-react';
+import { Search, Plus, Eye, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { apiDownload, apiFetch } from '@/lib/apiClient';
+import { supabase } from '@/lib/supabaseClient';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useNavigate } from 'react-router-dom';
+
+function getClinicId() {
+  try { return localStorage.getItem('optaria_clinic_id') || ''; } catch { return ''; }
+}
 
 const Patients = () => {
   const navigate = useNavigate();
@@ -23,27 +27,30 @@ const Patients = () => {
 
   React.useEffect(() => {
     let mounted = true;
+    const clinicId = getClinicId();
+    if (!clinicId || !supabase) { setLoading(false); return; }
     setLoading(true);
-    apiFetch('/api/patients')
-      .then((r) => {
+    supabase
+      .from('patients')
+      .select('*')
+      .eq('clinic_id', clinicId)
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
         if (!mounted) return;
-        setPatients(r.patients || []);
-      })
-      .catch((e) => {
-        toast({ title: 'Error', description: e.message || 'No se pudo cargar pacientes' });
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
+        if (error) toast({ title: 'Error', description: error.message });
+        else setPatients(data || []);
+        setLoading(false);
       });
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, [toast]);
 
   const filtered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return patients;
-    return patients.filter((p) => String(p.full_name || '').toLowerCase().includes(q) || String(p.phone || '').includes(q));
+    return patients.filter((p) =>
+      String(p.full_name || '').toLowerCase().includes(q) ||
+      String(p.phone || '').includes(q)
+    );
   }, [patients, searchTerm]);
 
   const openCreate = () => {
@@ -64,34 +71,50 @@ const Patients = () => {
   };
 
   const save = async () => {
+    if (!form.full_name.trim()) {
+      toast({ title: 'Falta nombre', description: 'Escribe el nombre completo.' });
+      return;
+    }
+    const clinicId = getClinicId();
+    if (!clinicId || !supabase) {
+      toast({ title: 'Error', description: 'No hay clínica activa.' });
+      return;
+    }
     try {
-      if (!form.full_name.trim()) {
-        toast({ title: 'Falta nombre', description: 'Escribe el nombre completo.' });
-        return;
-      }
       if (editing) {
-        const r = await apiFetch(`/api/patients/${editing.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(form),
-        });
-        setPatients((prev) => prev.map((p) => (p.id === editing.id ? r.patient : p)));
+        const { data, error } = await supabase
+          .from('patients')
+          .update({ ...form, updated_at: new Date().toISOString() })
+          .eq('id', editing.id)
+          .eq('clinic_id', clinicId)
+          .select()
+          .single();
+        if (error) throw error;
+        setPatients((prev) => prev.map((p) => (p.id === editing.id ? data : p)));
       } else {
-        const r = await apiFetch('/api/patients', {
-          method: 'POST',
-          body: JSON.stringify(form),
-        });
-        setPatients((prev) => [r.patient, ...prev]);
+        const { data, error } = await supabase
+          .from('patients')
+          .insert({ ...form, clinic_id: clinicId, status: 'active' })
+          .select()
+          .single();
+        if (error) throw error;
+        setPatients((prev) => [data, ...prev]);
       }
       setDialogOpen(false);
-      toast({ title: 'Guardado', description: 'Paciente actualizado.' });
+      toast({ title: 'Guardado', description: 'Paciente guardado correctamente.' });
     } catch (e) {
       toast({ title: 'Error', description: e.message || 'No se pudo guardar' });
     }
   };
 
   const remove = async (patient) => {
+    if (!supabase) return;
     try {
-      await apiFetch(`/api/patients/${patient.id}`, { method: 'DELETE' });
+      const { error } = await supabase
+        .from('patients')
+        .delete()
+        .eq('id', patient.id);
+      if (error) throw error;
       setPatients((prev) => prev.filter((p) => p.id !== patient.id));
       toast({ title: 'Eliminado', description: 'Paciente eliminado.' });
     } catch (e) {
@@ -136,7 +159,7 @@ const Patients = () => {
               <TableHeader className="bg-muted/20">
                 <TableRow>
                   <TableHead className="py-4 font-semibold text-muted-foreground">ID</TableHead>
-                  <TableHead className="py-4 font-semibold text-muted-foreground">Nombre del Paciente</TableHead>
+                  <TableHead className="py-4 font-semibold text-muted-foreground">Nombre</TableHead>
                   <TableHead className="py-4 font-semibold text-muted-foreground">Contacto</TableHead>
                   <TableHead className="py-4 font-semibold text-muted-foreground">Estatus</TableHead>
                   <TableHead className="text-right py-4 font-semibold text-muted-foreground">Acciones</TableHead>
@@ -155,33 +178,26 @@ const Patients = () => {
                     </TableCell>
                     <TableCell className="text-muted-foreground">{patient.status}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-1 transition-opacity">
+                      <div className="flex justify-end gap-1">
                         <Button
-                          size="icon"
-                          variant="ghost"
+                          size="icon" variant="ghost"
                           className="text-muted-foreground hover:text-primary"
-                          onClick={() => navigate(`/expediente/${patient.id}`)}
-                          aria-label="Ver expediente"
+                          onClick={() => navigate(`/app/expediente/${patient.id}`)}
                         >
                           <Eye className="w-4 h-4" />
                         </Button>
                         <Button
-                          size="icon"
-                          variant="ghost"
+                          size="icon" variant="ghost"
                           className="text-muted-foreground hover:text-primary"
-                          onClick={() =>
-                            apiDownload(`/api/pdfs/patient/${patient.id}`, `optaria-expediente-${patient.full_name}.pdf`).catch((e) =>
-                              toast({ title: 'Error', description: e.message || 'No se pudo descargar' })
-                            )
-                          }
-                          aria-label="Descargar PDF"
+                          onClick={() => openEdit(patient)}
                         >
-                          <Download className="w-4 h-4" />
-                        </Button>
-                        <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-primary" onClick={() => openEdit(patient)} aria-label="Editar">
                           <Edit className="w-4 h-4" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-destructive" onClick={() => remove(patient)} aria-label="Eliminar">
+                        <Button
+                          size="icon" variant="ghost"
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => remove(patient)}
+                        >
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
@@ -192,12 +208,10 @@ const Patients = () => {
             </Table>
             {!loading && filtered.length === 0 && (
               <div className="p-8 text-center text-muted-foreground">
-                No se encontraron pacientes que coincidan con su búsqueda.
+                {searchTerm ? 'No se encontraron pacientes.' : 'Aún no hay pacientes registrados.'}
               </div>
             )}
-            {loading && (
-              <div className="p-8 text-center text-muted-foreground">Cargando…</div>
-            )}
+            {loading && <div className="p-8 text-center text-muted-foreground">Cargando…</div>}
           </div>
         </div>
       </div>

@@ -5,10 +5,14 @@ import { Calendar as CalendarIcon, Clock, User, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
-import { apiFetch } from '@/lib/apiClient';
+import { supabase } from '@/lib/supabaseClient';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+
+function getClinicId() {
+  try { return localStorage.getItem('optaria_clinic_id') || ''; } catch { return ''; }
+}
 
 const Schedule = () => {
   const [date, setDate] = useState(new Date());
@@ -24,19 +28,23 @@ const Schedule = () => {
 
   React.useEffect(() => {
     let mounted = true;
-    if (!dateKey) return;
+    const clinicId = getClinicId();
+    if (!dateKey || !clinicId) { setLoading(false); return; }
     setLoading(true);
-    Promise.all([apiFetch(`/api/appointments?date=${encodeURIComponent(dateKey)}`), apiFetch('/api/patients')])
-      .then(([a, p]) => {
-        if (!mounted) return;
-        setAppointments(a.appointments || []);
-        setPatients(p.patients || []);
-      })
-      .catch((e) => toast({ title: 'Error', description: e.message || 'No se pudo cargar' }))
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
+    Promise.all([
+      supabase.from('appointments').select('*').eq('clinic_id', clinicId)
+        .gte('starts_at', `${dateKey}T00:00:00`)
+        .lte('starts_at', `${dateKey}T23:59:59`)
+        .order('starts_at'),
+      supabase.from('patients').select('id, full_name').eq('clinic_id', clinicId).order('full_name'),
+    ]).then(([a, p]) => {
+      if (!mounted) return;
+      if (a.error) toast({ title: 'Error', description: a.error.message });
+      else setAppointments(a.data || []);
+      if (!p.error) setPatients(p.data || []);
+      setLoading(false);
+    });
+    return () => { mounted = false; };
   }, [dateKey, toast]);
 
   const openCreate = () => {
@@ -51,17 +59,24 @@ const Schedule = () => {
         toast({ title: 'Falta hora', description: 'Selecciona fecha y hora.' });
         return;
       }
+      const clinicId = getClinicId();
+      if (!clinicId) throw new Error('No hay clínica activa.');
       const startsAtIso = new Date(form.starts_at).toISOString();
-      const r = await apiFetch('/api/appointments', {
-        method: 'POST',
-        body: JSON.stringify({
+      const { data, error } = await supabase
+        .from('appointments')
+        .insert({
+          clinic_id: clinicId,
           patient_id: form.patient_id || null,
           starts_at: startsAtIso,
           type: form.type,
           status: form.status,
-        }),
-      });
-      setAppointments((prev) => [...prev, r.appointment].sort((x, y) => new Date(x.starts_at) - new Date(y.starts_at)));
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      setAppointments((prev) =>
+        [...prev, data].sort((x, y) => new Date(x.starts_at) - new Date(y.starts_at))
+      );
       setDialogOpen(false);
       toast({ title: 'Cita creada', description: 'Agenda actualizada.' });
     } catch (e) {

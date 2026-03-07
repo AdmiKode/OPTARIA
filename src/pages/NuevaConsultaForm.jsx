@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import HistorialMedicoToggle from '@/components/HistorialMedicoToggle';
 import GraduacionTable from '@/components/GraduacionTable';
 import AIAssistant from '@/components/AIAssistant';
@@ -8,70 +9,230 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Mic } from 'lucide-react';
+import { Mic, Loader2 } from 'lucide-react';
+import { supabase } from '@/lib/supabaseClient';
+
+function getClinicId() {
+  try { return localStorage.getItem('optaria_clinic_id') || ''; } catch { return ''; }
+}
+
+function calcEdad(fechaNacimiento) {
+  if (!fechaNacimiento) return '';
+  const birth = new Date(fechaNacimiento);
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+  return age > 0 ? String(age) : '';
+}
+
+const HISTORIAL_KEYS = ['Presión alta', 'Presión baja', 'Colesterol', 'Diabetes', 'Embarazo'];
+const HX_MAP = {
+  'Presión alta': 'hx_presion_alta',
+  'Presión baja': 'hx_presion_baja',
+  'Colesterol':   'hx_colesterol',
+  'Diabetes':     'hx_diabetes',
+  'Embarazo':     'hx_embarazo',
+};
+
+const emptyGrad = () => ({
+  od: { sph: '', cyl: '', eje: '', add: '', 'd.i': '' },
+  oi: { sph: '', cyl: '', eje: '', add: '', 'd.i': '' },
+});
 
 const NuevaConsultaForm = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [saving, setSaving] = useState(false);
+
+  // Datos generales
   const [datosGenerales, setDatosGenerales] = useState({
     fecha: new Date().toISOString().split('T')[0],
     nombre: '',
     fechaNacimiento: '',
     telefono: '',
     puesto: '',
-    antecedentes: ''
+    antecedentes: '',
   });
-  const [edad, setEdad] = useState('');
+  const edad = calcEdad(datosGenerales.fechaNacimiento);
 
-  const [historial, setHistorial] = useState({
-    'Presión alta': { active: false, notes: '' },
-    'Presión baja': { active: false, notes: '' },
-    'Colesterol': { active: false, notes: '' },
-    'Diabetes': { active: false, notes: '' },
-    'Embarazo': { active: false, notes: '' }
-  });
+  // Pre-llenar nombre si viene de búsqueda de paciente
+  useEffect(() => {
+    const nombre = searchParams.get('nombre');
+    const tel = searchParams.get('telefono');
+    if (nombre) setDatosGenerales((p) => ({ ...p, nombre }));
+    if (tel) setDatosGenerales((p) => ({ ...p, telefono: tel }));
+  }, [searchParams]);
 
-  const [graduacion, setGraduacion] = useState({
-    od: { sph: '', cyl: '', eje: '', add: '', 'd.i': '' },
-    oi: { sph: '', cyl: '', eje: '', add: '', 'd.i': '' }
-  });
+  // Historial médico
+  const [historial, setHistorial] = useState(
+    Object.fromEntries(HISTORIAL_KEYS.map((k) => [k, { active: false, notes: '' }]))
+  );
 
+  // Graduación
+  const [graduacion, setGraduacion] = useState(emptyGrad());
+
+  // Observaciones
   const [observaciones, setObservaciones] = useState('');
 
-  useEffect(() => {
-    if (datosGenerales.fechaNacimiento) {
-      const birthDate = new Date(datosGenerales.fechaNacimiento);
-      const today = new Date();
-      let age = today.getFullYear() - birthDate.getFullYear();
-      const m = today.getMonth() - birthDate.getMonth();
-      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-      }
-      setEdad(age > 0 ? age : '');
-    } else {
-      setEdad('');
-    }
-  }, [datosGenerales.fechaNacimiento]);
+  // ─── IA: recibe JSON estructurado y llena los campos ──────────────────────
+  const handleApplyAI = (data) => {
+    if (!data || typeof data !== 'object') return;
 
-  const handleApplyAI = (transcript) => {
-    if(transcript.toLowerCase().includes('hipertensión')) {
-      setHistorial(prev => ({
-        ...prev,
-        'Presión alta': { active: true, notes: 'Detectado por IA: ' + transcript }
-      }));
+    // Datos generales
+    const p = data.paciente || {};
+    setDatosGenerales((prev) => ({
+      ...prev,
+      nombre:          p.nombre         || prev.nombre,
+      telefono:        p.telefono        || prev.telefono,
+      fechaNacimiento: p.fecha_nacimiento || prev.fechaNacimiento,
+      antecedentes:    data.antecedentes  || prev.antecedentes,
+    }));
+
+    // Historial médico
+    const hx = data.historial || {};
+    setHistorial((prev) => ({
+      ...prev,
+      'Presión alta': { active: hx.presion_alta ?? prev['Presión alta'].active, notes: hx.notas || prev['Presión alta'].notes },
+      'Presión baja': { active: hx.presion_baja ?? prev['Presión baja'].active, notes: prev['Presión baja'].notes },
+      'Colesterol':   { active: hx.colesterol   ?? prev['Colesterol'].active,   notes: prev['Colesterol'].notes },
+      'Diabetes':     { active: hx.diabetes      ?? prev['Diabetes'].active,     notes: prev['Diabetes'].notes },
+      'Embarazo':     { active: hx.embarazo      ?? prev['Embarazo'].active,     notes: prev['Embarazo'].notes },
+    }));
+
+    // Graduación
+    const g = data.graduacion || {};
+    if (g.od || g.oi) {
+      setGraduacion({
+        od: {
+          sph:   g.od?.sph  != null ? String(g.od.sph)  : '',
+          cyl:   g.od?.cyl  != null ? String(g.od.cyl)  : '',
+          eje:   g.od?.eje  != null ? String(g.od.eje)  : '',
+          add:   g.od?.add  != null ? String(g.od.add)  : '',
+          'd.i': g.od?.di   != null ? String(g.od.di)   : '',
+        },
+        oi: {
+          sph:   g.oi?.sph  != null ? String(g.oi.sph)  : '',
+          cyl:   g.oi?.cyl  != null ? String(g.oi.cyl)  : '',
+          eje:   g.oi?.eje  != null ? String(g.oi.eje)  : '',
+          add:   g.oi?.add  != null ? String(g.oi.add)  : '',
+          'd.i': g.oi?.di   != null ? String(g.oi.di)   : '',
+        },
+      });
     }
-    setObservaciones(prev => prev ? prev + '\n\n' + transcript : transcript);
-    
-    toast({
-      title: "IA Aplicada",
-      description: "Los datos han sido extraídos y asignados correctamente.",
-    });
+
+    // Observaciones / diagnóstico
+    const obs = [data.diagnostico, data.observaciones, data.recomendaciones]
+      .filter(Boolean)
+      .join('\n\n');
+    if (obs) setObservaciones((prev) => (prev ? `${prev}\n\n---\nIA:\n${obs}` : obs));
+
+    toast({ title: 'IA aplicada', description: 'Los campos fueron llenados con los datos detectados.' });
   };
 
-  const handleSave = () => {
-    toast({
-      title: "Consulta Guardada",
-      description: "El expediente ha sido actualizado exitosamente.",
-    });
+  // ─── GUARDAR EN SUPABASE ───────────────────────────────────────────────────
+  const handleSave = async () => {
+    const clinicId = getClinicId();
+    if (!clinicId) {
+      toast({ title: 'Error', description: 'No hay clínica activa.' });
+      return;
+    }
+    if (!datosGenerales.nombre.trim()) {
+      toast({ title: 'Falta nombre', description: 'El nombre del paciente es obligatorio.' });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // 1. Buscar paciente existente por nombre + teléfono, o crear uno nuevo
+      let patientId = null;
+
+      if (datosGenerales.telefono.trim()) {
+        const { data: existing } = await supabase
+          .from('patients')
+          .select('id')
+          .eq('clinic_id', clinicId)
+          .eq('phone', datosGenerales.telefono.trim())
+          .maybeSingle();
+        if (existing?.id) patientId = existing.id;
+      }
+
+      if (!patientId) {
+        const { data: newP, error: newPErr } = await supabase
+          .from('patients')
+          .insert({
+            clinic_id:  clinicId,
+            full_name:  datosGenerales.nombre.trim(),
+            phone:      datosGenerales.telefono.trim() || null,
+            birth_date: datosGenerales.fechaNacimiento || null,
+            status:     'active',
+          })
+          .select('id')
+          .single();
+        if (newPErr) throw newPErr;
+        patientId = newP.id;
+      }
+
+      // 2. Insertar consulta
+      const hxNotas = HISTORIAL_KEYS
+        .filter((k) => historial[k].active && historial[k].notes)
+        .map((k) => `${k}: ${historial[k].notes}`)
+        .join(' | ');
+
+      const { data: consulta, error: consultaErr } = await supabase
+        .from('consultas')
+        .insert({
+          clinic_id:      clinicId,
+          patient_id:     patientId,
+          fecha:          datosGenerales.fecha,
+          motivo:         datosGenerales.antecedentes.trim() || null,
+          antecedentes:   datosGenerales.antecedentes.trim() || null,
+          observaciones:  observaciones.trim() || null,
+          hx_presion_alta: historial['Presión alta'].active,
+          hx_presion_baja: historial['Presión baja'].active,
+          hx_colesterol:   historial['Colesterol'].active,
+          hx_diabetes:     historial['Diabetes'].active,
+          hx_embarazo:     historial['Embarazo'].active,
+          hx_notas:        hxNotas || null,
+        })
+        .select('id')
+        .single();
+      if (consultaErr) throw consultaErr;
+
+      // 3. Insertar graduación (si hay algún valor)
+      const grad = graduacion;
+      const hasGrad = Object.values({ ...grad.od, ...grad.oi }).some((v) => v !== '');
+      if (hasGrad) {
+        const toNum = (v) => (v !== '' && v != null ? Number(v) : null);
+        const { error: gradErr } = await supabase
+          .from('graduaciones')
+          .insert({
+            consulta_id: consulta.id,
+            clinic_id:   clinicId,
+            patient_id:  patientId,
+            od_sph: toNum(grad.od.sph),
+            od_cyl: toNum(grad.od.cyl),
+            od_eje: toNum(grad.od.eje),
+            od_add: toNum(grad.od.add),
+            od_di:  toNum(grad.od['d.i']),
+            oi_sph: toNum(grad.oi.sph),
+            oi_cyl: toNum(grad.oi.cyl),
+            oi_eje: toNum(grad.oi.eje),
+            oi_add: toNum(grad.oi.add),
+            oi_di:  toNum(grad.oi['d.i']),
+          });
+        if (gradErr) throw gradErr;
+      }
+
+      toast({ title: 'Consulta guardada', description: 'Historia clínica registrada correctamente.' });
+      navigate(`/app/expediente/${patientId}`);
+    } catch (e) {
+      toast({ title: 'Error al guardar', description: e.message || 'Revisa la consola.' });
+      console.error(e);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -193,9 +354,14 @@ const NuevaConsultaForm = () => {
           <Button 
             size="lg" 
             onClick={handleSave}
-            className="bg-[#B8822E] hover:bg-[#B8822E]/90 text-white px-12 py-6 rounded-xl text-lg font-bold shadow-lg transition-transform hover:scale-105"
+            disabled={saving}
+            className="bg-[#B8822E] hover:bg-[#B8822E]/90 text-white px-12 py-6 rounded-xl text-lg font-bold shadow-lg transition-transform hover:scale-105 disabled:opacity-70 disabled:scale-100"
           >
-            Guardar Expediente
+            {saving ? (
+              <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Guardando…</>
+            ) : (
+              'Guardar Historia Clínica'
+            )}
           </Button>
         </div>
       </div>

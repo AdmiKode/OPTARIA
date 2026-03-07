@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { apiDownload, apiFetch } from '@/lib/apiClient';
+import { supabase } from '@/lib/supabaseClient';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
@@ -21,18 +21,23 @@ const Orders = () => {
 
   React.useEffect(() => {
     let mounted = true;
+    const clinicId = (() => { try { return localStorage.getItem('optaria_clinic_id') || ''; } catch { return ''; } })();
+    if (!clinicId || !supabase) { setLoading(false); return; }
     setLoading(true);
-    Promise.all([apiFetch('/api/orders'), apiFetch('/api/patients')])
+    Promise.all([
+      supabase.from('orders').select('*').eq('clinic_id', clinicId).order('created_at', { ascending: false }),
+      supabase.from('patients').select('id, full_name').eq('clinic_id', clinicId).order('full_name'),
+    ])
       .then(([o, p]) => {
         if (!mounted) return;
-        setOrders(o.orders || []);
-        setPatients(p.patients || []);
+        if (o.error) throw o.error;
+        if (p.error) throw p.error;
+        setOrders(o.data || []);
+        setPatients(p.data || []);
       })
       .catch((e) => toast({ title: 'Error', description: e.message || 'No se pudo cargar' }))
       .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, [toast]);
 
   const getStatusBadge = (status) => {
@@ -68,7 +73,10 @@ const Orders = () => {
         toast({ title: 'Falta tipo', description: 'Escribe el tipo de trabajo.' });
         return;
       }
+      const clinicId = (() => { try { return localStorage.getItem('optaria_clinic_id') || ''; } catch { return ''; } })();
+      if (!clinicId || !supabase) throw new Error('No hay clínica activa.');
       const body = {
+        clinic_id: clinicId,
         patient_id: form.patient_id || null,
         work_type: form.work_type,
         status: form.status,
@@ -76,8 +84,9 @@ const Orders = () => {
         due_date: form.due_date || null,
         notes: form.notes || null,
       };
-      const r = await apiFetch('/api/orders', { method: 'POST', body: JSON.stringify(body) });
-      setOrders((prev) => [r.order, ...prev]);
+      const { data, error } = await supabase.from('orders').insert(body).select().single();
+      if (error) throw error;
+      setOrders((prev) => [data, ...prev]);
       setDialogOpen(false);
       toast({ title: 'Orden creada', description: 'Se guardó correctamente.' });
     } catch (e) {
@@ -149,13 +158,9 @@ const Orders = () => {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="text-muted-foreground hover:text-primary"
-                        onClick={() =>
-                          apiDownload(`/api/pdfs/order/${order.id}`, `optaria-orden-${order.id}.pdf`).catch((e) =>
-                            toast({ title: 'Error', description: e.message || 'No se pudo descargar' })
-                          )
-                        }
-                        aria-label="Descargar PDF"
+                        className="text-muted-foreground hover:text-primary opacity-40 cursor-not-allowed"
+                        title="PDF próximamente"
+                        disabled
                       >
                         <Download className="w-4 h-4" />
                       </Button>

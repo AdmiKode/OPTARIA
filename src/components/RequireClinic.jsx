@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { apiFetch } from '@/lib/apiClient';
+import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/contexts/AuthContext';
 
 const RequireClinic = ({ children }) => {
@@ -34,8 +34,13 @@ const RequireClinic = ({ children }) => {
       }
 
       try {
-        const me = await apiFetch('/api/clinics/me');
-        const first = me?.clinics?.[0];
+        const { data: memberships, error } = await supabase
+          .from('clinic_members')
+          .select('clinic_id, clinics(id, code, name)')
+          .eq('user_id', user.id)
+          .limit(1);
+        if (error) throw error;
+        const first = memberships?.[0]?.clinics;
         if (first?.id) {
           localStorage.setItem('optaria_clinic_id', first.id);
           localStorage.setItem('optaria_clinic_code', first.code || '');

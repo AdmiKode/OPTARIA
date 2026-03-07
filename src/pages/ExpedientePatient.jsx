@@ -6,27 +6,34 @@ import { User, Calendar, FileText, Activity, Clock, Phone, Mail, Package } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import GraduacionChart from '@/components/GraduacionChart';
-import { apiDownload, apiFetch } from '@/lib/apiClient';
+import { supabase } from '@/lib/supabaseClient';
 import { useToast } from '@/hooks/use-toast';
 
 const ExpedientePatient = () => {
   const { id } = useParams();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("resumen");
+  const handleAction = () => toast({ title: 'Próximamente', description: 'Esta función estará disponible pronto.' });
 
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
 
   React.useEffect(() => {
     let mounted = true;
+    if (!id || !supabase) { setLoading(false); return; }
     setLoading(true);
-    apiFetch(`/api/patients/${id}`)
-      .then((r) => mounted && setPatient(r.patient))
-      .catch((e) => toast({ title: 'Error', description: e.message || 'No se pudo cargar expediente' }))
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
+    supabase
+      .from('patients')
+      .select('*')
+      .eq('id', id)
+      .single()
+      .then(({ data, error }) => {
+        if (!mounted) return;
+        if (error) toast({ title: 'Error', description: error.message || 'No se pudo cargar expediente' });
+        else setPatient(data);
+        setLoading(false);
+      });
+    return () => { mounted = false; };
   }, [id, toast]);
 
   return (
@@ -59,11 +66,7 @@ const ExpedientePatient = () => {
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
             <Button
-              onClick={() =>
-                apiDownload(`/api/pdfs/patient/${id}`, `optaria-expediente-${patient?.full_name || id}.pdf`).catch((e) =>
-                  toast({ title: 'Error', description: e.message || 'No se pudo descargar' })
-                )
-              }
+              onClick={() => toast({ title: 'Próximamente', description: 'La exportación PDF estará disponible en breve.' })}
               className="bg-[#B8822E] hover:bg-[#B8822E]/90 text-white rounded-lg px-6 w-full md:w-auto shadow-sm"
               disabled={loading || !patient}
             >

@@ -1,4 +1,3 @@
-
 import React, { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { Glasses, Search, Plus } from 'lucide-react';
@@ -7,8 +6,11 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { apiFetch } from '@/lib/apiClient';
 import { supabase } from '@/lib/supabaseClient';
+
+function getClinicId() {
+  try { return localStorage.getItem('optaria_clinic_id') || ''; } catch { return ''; }
+}
 
 const Catalogo = () => {
   const { toast } = useToast();
@@ -27,14 +29,17 @@ const Catalogo = () => {
 
   React.useEffect(() => {
     let mounted = true;
+    const clinicId = getClinicId();
+    if (!clinicId) { setLoading(false); return; }
     setLoading(true);
-    apiFetch('/api/frames')
-      .then((r) => mounted && setFrames(r.frames || []))
-      .catch((e) => toast({ title: 'Error', description: e.message || 'No se pudo cargar' }))
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
+    supabase.from('frames').select('*').eq('clinic_id', clinicId).order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!mounted) return;
+        if (error) toast({ title: 'Error', description: error.message });
+        else setFrames(data || []);
+        setLoading(false);
+      });
+    return () => { mounted = false; };
   }, [toast]);
 
   const filtered = useMemo(() => {
@@ -53,7 +58,8 @@ const Catalogo = () => {
     try {
       if (!form.name.trim()) return toast({ title: 'Falta nombre', description: 'Nombre del armazón.' });
       if (!file) return toast({ title: 'Falta imagen', description: 'Sube una imagen del armazón.' });
-      if (!supabase) throw new Error('Supabase no configurado');
+      const clinicId = getClinicId();
+      if (!clinicId) throw new Error('No hay clínica activa.');
 
       const clinicCode = localStorage.getItem('optaria_clinic_code') || 'clinic';
       const path = `frames/${clinicCode}/${Date.now()}-${file.name}`.replace(/\s+/g, '-');
@@ -67,18 +73,21 @@ const Catalogo = () => {
       const { data } = supabase.storage.from(bucket).getPublicUrl(path);
       const imageUrl = data.publicUrl;
 
-      const r = await apiFetch('/api/frames', {
-        method: 'POST',
-        body: JSON.stringify({
+      const { data: frame, error: insertErr } = await supabase
+        .from('frames')
+        .insert({
+          clinic_id: clinicId,
           name: form.name,
           category: form.category,
           price: form.price ? Number(form.price) : null,
           width_ratio: form.width_ratio ? Number(form.width_ratio) : null,
           image_url: imageUrl,
-        }),
-      });
+        })
+        .select()
+        .single();
+      if (insertErr) throw insertErr;
 
-      setFrames((prev) => [r.frame, ...prev]);
+      setFrames((prev) => [frame, ...prev]);
       setDialogOpen(false);
       toast({ title: 'Guardado', description: 'Armazón agregado al catálogo.' });
     } catch (e) {

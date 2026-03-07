@@ -1,10 +1,13 @@
-
 import React from 'react';
 import { Helmet } from 'react-helmet';
 import { BarChart3, Users, Package, Calendar } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { apiFetch } from '@/lib/apiClient';
+import { supabase } from '@/lib/supabaseClient';
 import KPICard from '@/components/KPICard';
+
+function getClinicId() {
+  try { return localStorage.getItem('optaria_clinic_id') || ''; } catch { return ''; }
+}
 
 const Reportes = () => {
   const { toast } = useToast();
@@ -15,23 +18,26 @@ const Reportes = () => {
 
   React.useEffect(() => {
     let mounted = true;
+    const clinicId = getClinicId();
+    if (!clinicId) { setLoading(false); return; }
+    const today = new Date().toISOString().slice(0, 10);
     setLoading(true);
     Promise.all([
-      apiFetch('/api/patients'),
-      apiFetch('/api/orders'),
-      apiFetch(`/api/appointments?date=${new Date().toISOString().slice(0, 10)}`),
-    ])
-      .then(([p, o, a]) => {
-        if (!mounted) return;
-        setPatientsCount((p.patients || []).length);
-        setOrdersCount((o.orders || []).length);
-        setAptsCount((a.appointments || []).length);
-      })
-      .catch((e) => toast({ title: 'Error', description: e.message || 'No se pudo cargar reportes' }))
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
+      supabase.from('patients').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId),
+      supabase.from('orders').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId),
+      supabase.from('appointments').select('id', { count: 'exact', head: true })
+        .eq('clinic_id', clinicId)
+        .gte('starts_at', `${today}T00:00:00`)
+        .lte('starts_at', `${today}T23:59:59`),
+    ]).then(([p, o, a]) => {
+      if (!mounted) return;
+      if (p.error) toast({ title: 'Error', description: p.error.message });
+      setPatientsCount(p.count ?? 0);
+      setOrdersCount(o.count ?? 0);
+      setAptsCount(a.count ?? 0);
+      setLoading(false);
+    });
+    return () => { mounted = false; };
   }, [toast]);
 
   return (
